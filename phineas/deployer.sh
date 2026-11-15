@@ -6,6 +6,9 @@
 #   sudo /srv/infra/phineas/deployer.sh                # dernière image réussie de dev
 #   sudo /srv/infra/phineas/deployer.sh --tag <sha>    # une version précise (retour arrière)
 #   sudo /srv/infra/phineas/deployer.sh --forcer       # redéployer même si déjà à jour
+#   sudo /srv/infra/phineas/deployer.sh --forcer --essai-echec
+#        # test du retour arrière (CI-4) : la nouvelle version démarre avec une configuration invalide,
+#        # /sante échoue, et la version précédente est rétablie.
 # Journal : journalctl -u phineas-deployer
 #
 # Aucun code n'est poussé vers void : ce script demande lui-même à l'API GitLab quel SHA déployer
@@ -40,11 +43,12 @@ flock -n 9 || { journal "Déploiement déjà en cours : rien à faire."; exit 0;
 rm -f /run/phineas-reveil/reveil
 
 # --- Arguments ---------------------------------------------------------------------------------
-cible="" forcer=false
+cible="" forcer=false essai_echec=false
 while [[ $# -gt 0 ]]; do
     case $1 in
         --tag) cible=${2:-}; shift 2 ;;
         --forcer) forcer=true; shift ;;
+        --essai-echec) essai_echec=true; shift ;;
         *) echec "argument inconnu : $1 (voir l'en-tête du script)" ;;
     esac
 done
@@ -129,7 +133,14 @@ demarrer() {
     TAG=$1 docker compose up -d --no-deps app
 }
 
-demarrer "$cible" || echec "docker compose n'a pas pu démarrer $cible."
+if [[ $essai_echec == true ]]; then
+    # Adresse http refusée par Qr:UrlPublique (ValidateOnStart) : l'application s'arrête au démarrage.
+    journal "Essai du retour arrière : $cible démarre volontairement avec une configuration invalide."
+    QR_URL_PUBLIQUE=http://essai-echec-volontaire.invalid demarrer "$cible" \
+        || echec "docker compose n'a pas pu démarrer $cible."
+else
+    demarrer "$cible" || echec "docker compose n'a pas pu démarrer $cible."
+fi
 
 if sante; then
     echo "$cible" > "$ETAT/tag-actuel"

@@ -48,7 +48,8 @@ services:
       # Clés 2FA fixes des directeurs démo (SEC-6) : requises en staging, base partagée par l'équipe.
       Amorcage__Cle2FA__Directeur: ${CLE2FA_DIRECTEUR:?Définir CLE2FA_DIRECTEUR dans .env}
       Amorcage__Cle2FA__Directeur2: ${CLE2FA_DIRECTEUR2:?Définir CLE2FA_DIRECTEUR2 dans .env}
-      Qr__UrlPublique: https://phineas.phrolonyx.com
+      # QR_URL_PUBLIQUE n'est défini que par deployer.sh --essai-echec (adresse invalide : l'app refuse de démarrer).
+      Qr__UrlPublique: ${QR_URL_PUBLIQUE:-https://phineas.phrolonyx.com}
       # HTTPS est terminé par Caddy sur phrolonyx : l'application lit X-Forwarded-Proto et X-Forwarded-For.
       ASPNETCORE_FORWARDEDHEADERS_ENABLED: "true"
     volumes:

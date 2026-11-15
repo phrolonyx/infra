@@ -76,6 +76,7 @@ L'horloge doit être synchronisée (2FA) : `timedatectl` doit afficher `System c
 | Revenir à une version | `sudo /srv/infra/phineas/deployer.sh --tag <sha>` |
 | Journaux de l'application | `sudo ./dc logs -f app` |
 | Suspendre les déploiements | `sudo systemctl stop phineas-deployer.path phineas-deployer.timer` |
+| Tester le retour arrière | `sudo /srv/infra/phineas/deployer.sh --forcer --essai-echec` (environ 3 minutes) |
 
 ### Restaurer une sauvegarde
 
