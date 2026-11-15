@@ -83,7 +83,8 @@ if [[ $cible == "$actuel" && $forcer == false ]]; then
     journal "Déjà à jour (${cible:0:8})."
     exit 0
 fi
-journal "Déploiement de ${cible:0:8} (actuel : ${actuel:+${actuel:0:8}}${actuel:-aucun})."
+affiche_actuel=${actuel:0:8}
+journal "Déploiement de ${cible:0:8} (actuel : ${affiche_actuel:-aucun})."
 
 # --- 2. Image ----------------------------------------------------------------------------------
 # Tirée avant de toucher à quoi que ce soit : si elle n'existe pas (pipeline sans job image:dev),
@@ -100,12 +101,13 @@ docker compose up -d --wait sqlserver || echec "SQL Server ne démarre pas (sudo
 # copié de l'environnement du conteneur. init.sql lit MDP_APP, passé à docker compose exec.
 sql_sa() {
     docker compose exec -T -e "MDP_APP=${MDP_APP:-}" sqlserver \
-        sh -c 'SQLCMDPASSWORD="$MSSQL_SA_PASSWORD" /opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -C -b "$@"' sh "$@"
+        sh -c 'SQLCMDPASSWORD="$MSSQL_SA_PASSWORD" /opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -C -b -r1 "$@"' sh "$@"
 }
 
 MDP_APP=$(lire_env APP_DB_PASSWORD)
 [[ -n $MDP_APP ]] || echec "APP_DB_PASSWORD absent de .env."
-sql_sa -i /init/init.sql || echec "initialisation de la base ou du login phineas_app."
+# -r1 (dans sql_sa) envoie les erreurs sur stderr : on ne masque que les messages d'information.
+sql_sa -i /init/init.sql > /dev/null || echec "initialisation de la base ou du login phineas_app."
 unset MDP_APP
 
 # --- 4. Sauvegarde avant migration -------------------------------------------------------------
