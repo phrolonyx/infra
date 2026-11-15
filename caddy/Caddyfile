@@ -20,3 +20,26 @@ crm.phrolonyx.com {
 crm-mail.phrolonyx.com {
 	reverse_proxy crm-mailpit:8025
 }
+
+# Staging du projet Phineas (CI-4) : l'application tourne sur void, jointe par Tailscale
+# (politique : tag:serveur → void, ports 8080 et 9000). Détails : phineas/README.md
+phineas.phrolonyx.com {
+	encode zstd gzip
+
+	# Réveil du déploiement par le webhook GitLab, sans authentification Basic :
+	# le receveur sur void vérifie lui-même le jeton secret (en-tête X-Gitlab-Token).
+	handle /_reveil {
+		rewrite * /hooks/reveil
+		reverse_proxy 100.104.36.86:9000
+	}
+
+	handle {
+		# Temporaire, tant que l'application est en développement : à retirer avant API-9
+		# (les jetons JWT utiliseront aussi l'en-tête Authorization).
+		# Utilisateur et empreinte bcrypt dans le .env à la racine (voir .env.example).
+		basic_auth {
+			{$PHINEAS_BASIC_USER} {$PHINEAS_BASIC_HASH}
+		}
+		reverse_proxy 100.104.36.86:8080
+	}
+}
