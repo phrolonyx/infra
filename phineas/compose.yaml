@@ -1,0 +1,73 @@
+# Staging de Phineas sur void (issues CI-3 et CI-4 du projet Phineas)
+#   https://phineas.phrolonyx.com → Caddy (phrolonyx) → Tailscale → void:8080
+#
+# L'image est construite par le pipeline GitLab du cégep et tirée par deployer.sh :
+# ce serveur ne compile rien, et rien n'y est poussé depuis l'extérieur.
+# TAG (SHA du commit déployé) est fourni par deployer.sh, ou par ./dc pour les commandes à la main.
+#
+# Secrets : .env (copie de .env.example, droits 0600, jamais commité).
+
+name: phineas
+
+services:
+  sqlserver:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    restart: unless-stopped
+    environment:
+      ACCEPT_EULA: "Y"
+      MSSQL_PID: Developer   # permis pour le test et la démonstration, pas pour la production
+      MSSQL_SA_PASSWORD: ${MSSQL_SA_PASSWORD:?Définir MSSQL_SA_PASSWORD dans .env}
+      MSSQL_MEMORY_LIMIT_MB: "2048"
+    volumes:
+      - mssql-data:/var/opt/mssql
+      # Sauvegardes hors du volume de données (créé par l'installation : propriétaire 10001, l'utilisateur mssql)
+      - /srv/sauvegardes/phineas:/var/opt/mssql/backup
+      - ./sql:/init:ro
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P \"$$MSSQL_SA_PASSWORD\" -C -Q 'SELECT 1' || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+    # Aucun port publié : seule l'application la joint, par le réseau interne du projet.
+
+  app:
+    image: "git.dti.crosemont.quebec:5050/ksolhtalab/phineas-web3:${TAG:?TAG manquant, passez par deployer.sh ou ./dc}"
+    restart: unless-stopped
+    depends_on:
+      sqlserver:
+        condition: service_healthy
+    environment:
+      ASPNETCORE_ENVIRONMENT: Staging
+      # Login propre à l'application (db_owner de Phineas seulement), créé par sql/init.sql ; jamais sa.
+      ConnectionStrings__Phineas: "Server=sqlserver;Database=Phineas;User Id=phineas_app;Password=${APP_DB_PASSWORD:?Définir APP_DB_PASSWORD dans .env};TrustServerCertificate=True"
+      Amorcage__MotDePasse__Directeur: ${MDP_DIRECTEUR:?Définir MDP_DIRECTEUR dans .env}
+      Amorcage__MotDePasse__Directeur2: ${MDP_DIRECTEUR2:?Définir MDP_DIRECTEUR2 dans .env}
+      Amorcage__MotDePasse__Conseiller: ${MDP_CONSEILLER:?Définir MDP_CONSEILLER dans .env}
+      Amorcage__MotDePasse__Mecanicien: ${MDP_MECANICIEN:?Définir MDP_MECANICIEN dans .env}
+      # Clés 2FA fixes des directeurs démo (SEC-6) : requises en staging, base partagée par l'équipe.
+      Amorcage__Cle2FA__Directeur: ${CLE2FA_DIRECTEUR:?Définir CLE2FA_DIRECTEUR dans .env}
+      Amorcage__Cle2FA__Directeur2: ${CLE2FA_DIRECTEUR2:?Définir CLE2FA_DIRECTEUR2 dans .env}
+      Qr__UrlPublique: https://phineas.phrolonyx.com
+      # HTTPS est terminé par Caddy sur phrolonyx : l'application lit X-Forwarded-Proto et X-Forwarded-For.
+      ASPNETCORE_FORWARDEDHEADERS_ENABLED: "true"
+    volumes:
+      # Clés de protection des données : les sessions survivent à un déploiement.
+      # Dossier créé à l'installation, propriétaire 1654 (l'utilisateur « app » des images .NET).
+      - /var/lib/phineas/dp-keys:/home/app/.aspnet/DataProtection-Keys
+    ports:
+      # Seulement sur l'adresse Tailscale de void : ni le réseau local ni Internet n'y accèdent directement.
+      # Au démarrage, Docker peut passer avant Tailscale : net.ipv4.ip_nonlocal_bind=1 (voir README).
+      - "${IP_TAILSCALE:?Définir IP_TAILSCALE dans .env}:8080:8080"
+    # Durcissement : le code de dev tourne ici, mais il ne peut rien changer au système.
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 1g
+    pids_limit: 256
+
+volumes:
+  mssql-data:

@@ -1,0 +1,12 @@
+# Staging de Phineas (CI-4) : filet si un webhook se perd. Sans nouvelle version, le script s'arrête aussitôt.
+
+[Unit]
+Description=Staging Phineas : vérification toutes les 15 minutes
+
+[Timer]
+OnBootSec=2min
+OnUnitActiveSec=15min
+Unit=phineas-deployer.service
+
+[Install]
+WantedBy=timers.target

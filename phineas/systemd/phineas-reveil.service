@@ -1,0 +1,35 @@
+# Staging de Phineas (CI-4) : receveur du webhook GitLab, sans privilège.
+# Écoute sur l'adresse Tailscale de void, port 9000 ; seul le Caddy de phrolonyx peut le joindre
+# (politique Tailscale : tag:serveur → void, ports 8080 et 9000).
+# Sa seule action : créer /run/phineas-reveil/reveil (voir webhook/hooks.yaml).
+
+[Unit]
+Description=Staging Phineas : receveur du webhook GitLab
+After=network-online.target tailscaled.service
+Wants=network-online.target
+
+[Service]
+EnvironmentFile=/etc/phineas/webhook.env
+ExecStart=/usr/bin/webhook -hooks /srv/infra/phineas/webhook/hooks.yaml -template -ip 100.104.36.86 -port 9000
+Restart=on-failure
+RestartSec=10s
+
+# Utilisateur créé à la volée par systemd, sans droit sur le reste du système.
+DynamicUser=yes
+RuntimeDirectory=phineas-reveil
+RuntimeDirectoryPreserve=yes
+RuntimeDirectoryMode=0755
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+CapabilityBoundingSet=
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+RestrictNamespaces=yes
+SystemCallArchitectures=native
+
+[Install]
+WantedBy=multi-user.target

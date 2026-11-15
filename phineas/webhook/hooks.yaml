@@ -1,0 +1,21 @@
+# Receveur du webhook GitLab (paquet Debian « webhook »), lancé par phineas-reveil.service avec -template.
+# GitLab appelle https://phineas.phrolonyx.com/_reveil ; Caddy relaie vers void:9000/hooks/reveil.
+#
+# Le receveur ne fait que réveiller le déploiement : il crée /run/phineas-reveil/reveil, que surveille
+# phineas-deployer.path. Le contenu de la requête est ignoré ; deployer.sh demande lui-même à l'API
+# GitLab quel SHA déployer. Le jeton secret vient de /etc/phineas/webhook.env (JETON_WEBHOOK).
+- id: reveil
+  execute-command: /usr/bin/touch
+  pass-arguments-to-command:
+    - source: string
+      name: /run/phineas-reveil/reveil
+  http-methods: [POST]
+  response-message: "ok"
+  trigger-rule-mismatch-http-response-code: 403
+  trigger-rule:
+    match:
+      type: value
+      value: '{{ getenv "JETON_WEBHOOK" }}'
+      parameter:
+        source: header
+        name: X-Gitlab-Token

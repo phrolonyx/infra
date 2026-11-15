@@ -1,0 +1,12 @@
+# Staging de Phineas (CI-4) : lance le déploiement dès que le webhook a créé le fichier de réveil.
+# deployer.sh retire le fichier en commençant.
+
+[Unit]
+Description=Staging Phineas : réveil du déploiement par le webhook GitLab
+
+[Path]
+PathExists=/run/phineas-reveil/reveil
+Unit=phineas-deployer.service
+
+[Install]
+WantedBy=paths.target

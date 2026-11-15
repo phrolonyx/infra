@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+# Raccourci pour les commandes Docker Compose du staging, avec l'étiquette actuellement déployée.
+# Exemples : sudo ./dc ps    sudo ./dc logs -f app    sudo ./dc restart app
+set -euo pipefail
+cd "$(dirname "$0")"
+TAG=$(cat /var/lib/phineas/tag-actuel 2>/dev/null || true)
+if [[ -z $TAG ]]; then
+    echo "Aucun déploiement enregistré : lancez d'abord sudo $PWD/deployer.sh" >&2
+    exit 1
+fi
+export TAG
+exec docker compose "$@"

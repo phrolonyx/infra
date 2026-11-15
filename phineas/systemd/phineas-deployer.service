@@ -1,0 +1,15 @@
+# Staging de Phineas (CI-4) : un déploiement, lancé par phineas-deployer.path (webhook),
+# phineas-deployer.timer (toutes les 15 minutes) ou à la main : sudo systemctl start phineas-deployer
+# Journal : journalctl -u phineas-deployer
+
+[Unit]
+Description=Staging Phineas : déploiement de la dernière image réussie de dev
+Requires=docker.service
+After=docker.service network-online.target tailscaled.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/srv/infra/phineas/deployer.sh
+# Tirage de l'image, migrations et attente de /sante.
+TimeoutStartSec=15min
