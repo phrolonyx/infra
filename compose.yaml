@@ -10,6 +10,7 @@ services:
     volumes:
       - ./caddy:/etc/caddy:ro
       - ./site:/srv/site:ro
+      - ./hz:/srv/hz:ro
       - caddy_data:/data       # certificats : ne jamais supprimer
       - caddy_config:/config
     environment:

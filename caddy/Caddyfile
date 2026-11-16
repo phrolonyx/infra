@@ -12,6 +12,20 @@ www.phrolonyx.com {
 	redir https://phrolonyx.com{uri} permanent
 }
 
+# hz lite : horodateur autonome, une seule page statique. Les données restent chez
+# l'utilisateur (fichier JSON local ou stockage du navigateur) ; rien n'est envoyé au serveur.
+# La CSP interdit tout chargement externe pour le garantir.
+hz.phrolonyx.com {
+	root * /srv/hz
+	encode zstd gzip
+	file_server
+	header {
+		Content-Security-Policy "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+		Referrer-Policy no-referrer
+		X-Content-Type-Options nosniff
+	}
+}
+
 crm.phrolonyx.com {
 	encode zstd gzip
 	reverse_proxy crm-frontend:80

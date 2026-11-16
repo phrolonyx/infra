@@ -1,0 +1,587 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>hz lite</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%235DCAA5' stroke-width='2.2' stroke-linecap='round'%3E%3Ccircle cx='12' cy='12' r='9.5'/%3E%3Cpath d='M12 7v5l3 2'/%3E%3C/svg%3E">
+<style>
+/* Dark palette taken from the week-view mockup */
+:root{--bg:#141413;--panel:#1c1c1b;--card:#252523;--line:#33332f;--border:#4a4945;--fg:#e8e6df;--mut:#9a988f;--hour:40px}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:13px/1.4 ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+.hz{max-width:1280px;margin:16px auto;background:var(--panel);border-radius:12px;padding:1.25rem}
+.mut{color:var(--mut)}
+.row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.sb{justify-content:space-between}
+.grow{flex:1}
+.btn{background:transparent;border:.5px solid var(--border);color:var(--fg);border-radius:8px;padding:4px 10px;font:inherit;cursor:pointer;display:inline-flex;align-items:center;gap:6px}
+.btn:hover{background:#2c2c2a}
+.btn:active{transform:scale(.98)}
+.btn.pri{background:#0b2e22;border-color:#1D9E75;color:#9FE1CB}
+.btn.sm{padding:2px 8px;font-size:12px}
+.btn svg{width:14px;height:14px}
+select,input{background:var(--card);color:var(--fg);border:.5px solid var(--border);border-radius:8px;padding:4px 8px;font:inherit;color-scheme:dark}
+select{min-width:160px}
+.pill{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:999px;background:#0b2e22;color:#9FE1CB;font-variant-numeric:tabular-nums}
+.pill.paused{background:#3a2a08;color:#FAC775}
+.pill svg{width:12px;height:12px}
+.card{background:var(--card);border-radius:12px;padding:1rem}
+.sw{width:10px;height:10px;border-radius:2px;display:inline-block}
+.sep{width:1px;height:20px;background:var(--border)}
+.wk{font-size:16px;font-weight:500;min-width:170px;text-align:center}
+.top{justify-content:space-between;margin-bottom:12px}
+.bar{margin-bottom:12px}
+.msg{margin:-4px 0 12px;color:#F09595}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px}
+.track{height:6px;background:var(--line);border-radius:3px}
+.track>div{height:6px;border-radius:3px}
+/* Calendar */
+.cal{margin-top:12px}
+.cal-grid{display:grid;grid-template-columns:52px repeat(7,1fr)}
+.cal-head>div{text-align:center;padding:4px 0 8px;color:var(--mut);font-size:12px}
+.cal-head>div.today{color:var(--fg);font-weight:500}
+.cal-scroll{max-height:600px;overflow-y:auto;border-top:.5px solid var(--border)}
+.cal-body{height:calc(24 * var(--hour))}
+.gut{position:relative}
+.gut span{position:absolute;right:8px;transform:translateY(-50%);font-size:11px;color:var(--mut)}
+.day{position:relative;border-left:.5px solid var(--line);background-image:linear-gradient(var(--line) .5px,transparent .5px);background-size:100% var(--hour)}
+.day.today{background-color:#20201e}
+.blk{position:absolute;left:2px;right:3px;border-radius:4px;padding:1px 5px;overflow:hidden;font-size:11px;line-height:1.3;border-left:3px solid;cursor:default}
+.blk b{font-weight:500}
+.blk.live{border-bottom:1px dashed}
+.now{position:absolute;left:0;right:0;height:2px;background:#E24B4A;z-index:2}
+.now::before{content:"";position:absolute;left:-4px;top:-3px;width:8px;height:8px;border-radius:50%;background:#E24B4A}
+/* Browser-mode warning */
+.warn{background:#3a2a08;border:.5px solid #854f0b;color:#FAC775;border-radius:10px;padding:10px 12px;margin-bottom:12px;display:grid;gap:8px}
+.warn .late{color:#F09595}
+/* Narrow screens: the calendar scrolls sideways instead of squeezing */
+.cal{overflow-x:auto}
+.cal-grid{min-width:640px}
+/* File gate */
+.gate{position:fixed;inset:0;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;z-index:10}
+.gate[hidden],[hidden]{display:none!important}
+.gate .card{max-width:440px;background:var(--panel)}
+</style>
+</head>
+<body>
+
+<!-- Shown until a JSON file is connected (or when changing file) -->
+<div class="gate" id="gate" hidden>
+  <div class="card">
+    <div style="font-size:16px;font-weight:500;margin-bottom:6px">hz lite</div>
+    <p class="mut" id="gate-msg" style="margin:0 0 12px"></p>
+    <div class="row">
+      <button class="btn pri" id="g-reconnect" hidden>Reconnect</button>
+      <button class="btn" id="g-open">Open existing file</button>
+      <button class="btn" id="g-create">Create new file</button>
+      <button class="btn" id="g-cancel" hidden>Cancel</button>
+    </div>
+  </div>
+</div>
+
+<div class="hz" id="app" hidden>
+  <div class="row top">
+    <div class="row">
+      <button class="btn" id="prev" aria-label="Previous week"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg></button>
+      <span class="wk" id="wk"></span>
+      <button class="btn" id="next" aria-label="Next week"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg></button>
+      <button class="btn sm" id="thisweek">This week</button>
+    </div>
+    <div class="row">
+      <span class="pill" id="pill" hidden></span>
+      <button class="btn" id="pause" hidden></button>
+      <button class="btn" id="out" hidden>Punch out</button>
+      <button class="btn" id="fix" hidden title="Forgot to punch out? Set when the session really ended.">Fix end</button>
+    </div>
+  </div>
+
+  <div class="row bar" id="fixrow" hidden>
+    <span class="mut">Session actually ended at</span>
+    <input type="datetime-local" id="fixat" step="60">
+    <button class="btn pri" id="fixok">Set end</button>
+    <button class="btn" id="fixcancel">Cancel</button>
+  </div>
+
+  <div class="row bar">
+    <select id="proj" aria-label="Project"></select>
+    <button class="btn pri" id="in"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 4v16l13-8z"/></svg>Punch in</button>
+    <span class="sep"></span>
+    <input id="newname" placeholder="New project" maxlength="60">
+    <button class="btn" id="add">Add</button>
+    <button class="btn" id="del" title="Hides it from the list; its history stays. Adding the same name brings it back.">Remove selected</button>
+    <span class="grow"></span>
+    <span class="mut" id="file"></span>
+    <button class="btn sm" id="chg">Change file</button>
+  </div>
+  <div class="msg" id="msg" hidden></div>
+
+  <!-- Only shown when this browser can't write to a file -->
+  <div class="warn" id="browserbar" hidden>
+    <div><b>Browser mode.</b> This browser can't write to a file, so your data lives in its storage and can be erased: clearing site data, private windows, or Safari after 7 days without a visit. Export regularly to keep a copy.</div>
+    <div class="row">
+      <span id="lastexp"></span>
+      <button class="btn" id="exp">Export JSON</button>
+      <button class="btn" id="imp">Import JSON</button>
+      <input type="file" id="impfile" accept=".json,application/json" hidden>
+    </div>
+  </div>
+
+  <div class="grid2">
+    <div class="card">
+      <div class="row sb" style="margin-bottom:12px"><span style="font-weight:500">By day</span><span class="mut">Total <span id="tot" style="color:var(--fg)">—</span></span></div>
+      <div id="cols" style="display:flex;align-items:flex-end;gap:10px;height:180px;border-bottom:.5px solid var(--border)"></div>
+      <div id="days" style="display:flex;gap:10px;margin-top:6px"></div>
+    </div>
+    <div class="card">
+      <div class="row sb" style="margin-bottom:12px"><span style="font-weight:500">Top projects</span><span class="mut">This week</span></div>
+      <div id="rank" style="display:grid;gap:10px"></div>
+    </div>
+  </div>
+
+  <div class="card cal">
+    <div class="cal-grid cal-head" id="calhead"></div>
+    <div class="cal-scroll" id="calscroll">
+      <div class="cal-grid cal-body" id="calbody"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+"use strict";
+
+// ---------- Constants ----------
+const PALETTE = ["#378ADD","#1D9E75","#EF9F27","#D4537E","#7F77DD","#D85A30","#5DCAA5","#97C459","#E24B4A","#85B7EB","#ED93B1","#BA7517"];
+const MIN_SEGMENT_MS = 60_000;  // a segment under a minute is dropped when it closes
+const HOUR_PX = 40;             // must match --hour in the CSS
+const DAY_NAMES = ["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
+const JSON_TYPES = [{ description: "JSON", accept: { "application/json": [".json"] } }];
+const $ = id => document.getElementById(id);
+
+let mode = "file";      // "file": File System Access API; "browser": localStorage fallback (Firefox, Safari, mobile)
+const LS_DATA = "hz-lite:data", LS_EXPORT = "hz-lite:last-export";
+let fh = null;          // FileSystemFileHandle of the JSON file
+let state = null;       // { version, projects:[{name,color,hidden}], sessions:[{id,project,open,segments:[{start,end}]}] }
+let weekStart = startOfWeek(new Date());
+let scrolledFor = null; // week the calendar was last auto-scrolled for
+let chain = Promise.resolve(); // serializes every read/write of the file
+
+// ---------- Small helpers ----------
+function h(tag, props = {}, ...kids) {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(props)) {
+    if (k === "style") e.style.cssText = v; else if (k === "class") e.className = v; else e[k] = v;
+  }
+  for (const k of kids) if (k != null) e.append(k);
+  return e;
+}
+function startOfWeek(d) { const x = new Date(d); x.setHours(0, 0, 0, 0); x.setDate(x.getDate() - x.getDay()); return x; } // weeks start on Sunday
+function addDays(d, n) { const x = new Date(d); x.setDate(x.getDate() + n); return x; } // calendar days, DST-safe
+const nowSec = () => Math.floor(Date.now() / 1000) * 1000; // timestamps truncated to the second
+const iso = t => new Date(t).toISOString();
+const ms = s => Date.parse(s);
+const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+function fmtDur(t) { const m = Math.floor(t / 60000); return Math.floor(m / 60) + "h " + String(m % 60).padStart(2, "0") + "m"; }
+function fmtClock(t) { const d = new Date(t); return String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0"); }
+function fmtRange(a, b) {
+  const md = d => d.toLocaleDateString("en-US", { month: "short", day: "numeric" });
+  if (a.getFullYear() !== b.getFullYear()) return md(a) + ", " + a.getFullYear() + " – " + md(b) + ", " + b.getFullYear();
+  return md(a) + " – " + (a.getMonth() === b.getMonth() ? b.getDate() : md(b)) + ", " + b.getFullYear();
+}
+function toLocalInput(t) { const d = new Date(t); const p = n => String(n).padStart(2, "0"); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`; }
+let msgTimer = null;
+function flash(text) {
+  const m = $("msg"); m.textContent = text; m.hidden = !text;
+  clearTimeout(msgTimer); if (text) msgTimer = setTimeout(() => (m.hidden = true), 6000);
+}
+
+// ---------- IndexedDB: remembers the file handle between visits ----------
+function kv(mode, fn) {
+  return new Promise((res, rej) => {
+    const r = indexedDB.open("hz-lite", 1);
+    r.onupgradeneeded = () => r.result.createObjectStore("kv");
+    r.onerror = () => rej(r.error);
+    r.onsuccess = () => { const q = fn(r.result.transaction("kv", mode).objectStore("kv")); q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error); };
+  });
+}
+const kvGet = k => kv("readonly", s => s.get(k));
+const kvSet = (k, v) => kv("readwrite", s => s.put(v, k));
+
+// ---------- Storage I/O (the JSON file, or localStorage in browser mode) ----------
+function normalize(d) {
+  d = d && typeof d === "object" ? d : {};
+  return { version: 1, projects: Array.isArray(d.projects) ? d.projects : [], sessions: Array.isArray(d.sessions) ? d.sessions : [] };
+}
+async function readFile() {
+  const txt = mode === "file" ? await (await fh.getFile()).text() : (localStorage.getItem(LS_DATA) || "");
+  state = normalize(txt.trim() ? JSON.parse(txt) : {}); // a parse error throws and nothing gets written
+}
+async function writeFile() {
+  const json = JSON.stringify(state, null, 2) + "\n";
+  if (mode === "browser") return localStorage.setItem(LS_DATA, json);
+  const w = await fh.createWritable();
+  await w.write(json);
+  await w.close();
+}
+// Every change re-reads the storage first, so what the other machine wrote (through Syncthing) or another tab wrote is never overwritten.
+function mutate(fn) {
+  chain = chain.then(async () => {
+    try {
+      await readFile();
+      const err = fn(state, nowSec());
+      if (err) flash(err); else { await writeFile(); flash(""); }
+    } catch (e) { flash("Error: " + e.message); }
+    renderAll();
+  });
+  return chain;
+}
+function refresh() {
+  chain = chain.then(async () => { try { await readFile(); } catch (e) { flash("Error reading file: " + e.message); } renderAll(); });
+}
+
+// ---------- Domain ----------
+const current = s => s.sessions.find(x => x.open);           // at most one open session (running or paused)
+const lastSeg = x => x.segments[x.segments.length - 1];
+const isRunning = x => !!x && x.segments.length > 0 && lastSeg(x).end === null;
+const findProject = (s, name) => s.projects.find(p => p.name.toLowerCase() === String(name).toLowerCase());
+const colorOf = name => { const p = findProject(state, name); return p ? p.color : "#888780"; };
+const workedMs = (x, now) => x.segments.reduce((a, g) => a + (g.end === null ? now : ms(g.end)) - ms(g.start), 0);
+
+function closeSegment(x, t) {
+  const g = lastSeg(x); g.end = iso(t);
+  if (t - ms(g.start) < MIN_SEGMENT_MS) x.segments.pop();
+}
+function endSession(s, x, t) {
+  if (isRunning(x)) closeSegment(x, t);
+  x.open = false;
+  if (!x.segments.length) s.sessions.splice(s.sessions.indexOf(x), 1); // nothing left worth keeping
+}
+
+// Each op returns an error message, or nothing on success.
+const ops = {
+  punchIn(s, t, name) {
+    const p = name && findProject(s, name);
+    if (!p || p.hidden) return "Pick a project first.";
+    const cur = current(s);
+    if (cur && cur.project.toLowerCase() === p.name.toLowerCase()) {
+      if (isRunning(cur)) return "Already punched in on " + cur.project + ".";
+      cur.segments.push({ start: iso(t), end: null }); // punch in on the paused project resumes it
+      return;
+    }
+    if (cur) endSession(s, cur, t); // switching project ends the current session
+    s.sessions.push({ id: newId(), project: p.name, open: true, segments: [{ start: iso(t), end: null }] });
+  },
+  pauseOrResume(s, t) {
+    const c = current(s);
+    if (!c) return "No session open.";
+    if (isRunning(c)) closeSegment(c, t); else c.segments.push({ start: iso(t), end: null });
+  },
+  punchOut(s, t) {
+    const c = current(s);
+    if (!c) return "No session open.";
+    endSession(s, c, t);
+  },
+  fixEnd(s, t, end) {
+    const c = current(s);
+    if (!isRunning(c)) return "Nothing running.";
+    const start = ms(lastSeg(c).start);
+    if (!(end > start)) return "The end must be after " + fmtClock(start) + ".";
+    if (end > t) return "The end can't be in the future.";
+    endSession(s, c, end);
+  },
+  add(s, t, name) {
+    name = name.trim();
+    if (!name) return "Type a project name.";
+    const p = findProject(s, name);
+    if (p) { if (!p.hidden) return "\"" + p.name + "\" already exists."; p.hidden = false; return; } // brought back with its history and color
+    const used = new Set(s.projects.map(q => q.color));
+    const color = PALETTE.find(c => !used.has(c)) || PALETTE[s.projects.length % PALETTE.length];
+    s.projects.push({ name, color, hidden: false });
+  },
+  remove(s, t, name) {
+    const p = name && findProject(s, name);
+    if (!p || p.hidden) return "Pick a project first.";
+    const c = current(s);
+    if (c && c.project.toLowerCase() === p.name.toLowerCase()) return "Punch out of " + p.name + " first.";
+    p.hidden = true; // only leaves the list; sessions keep pointing to the name
+  },
+};
+
+// ---------- Week data ----------
+function weekData() {
+  const days = [...Array(8)].map((_, i) => addDays(weekStart, i).getTime()); // 7 day starts + end of week
+  const now = Date.now();
+  const perDay = [...Array(7)].map(() => new Map());
+  const blocks = [];
+  for (const x of state.sessions) for (const g of x.segments) {
+    const a = ms(g.start), b = g.end === null ? now : ms(g.end);
+    if (b <= days[0] || a >= days[7]) continue;
+    for (let i = 0; i < 7; i++) {                 // split across midnight
+      const s = Math.max(a, days[i]), e = Math.min(b, days[i + 1]);
+      if (e <= s) continue;
+      perDay[i].set(x.project, (perDay[i].get(x.project) || 0) + e - s);
+      blocks.push({ day: i, s, e, dayStart: days[i], project: x.project, live: g.end === null, a, b });
+    }
+  }
+  return { days, perDay, blocks, now };
+}
+
+// ---------- Rendering ----------
+function renderAll() { if (!state) return; renderControls(); renderViews(); renderBrowserBar(); }
+
+// "Last export" line of the browser-mode banner, red when never or over a week old
+function renderBrowserBar() {
+  if (mode !== "browser") return;
+  let last = 0;
+  try { last = Number(localStorage.getItem(LS_EXPORT)) || 0; } catch { /* storage blocked */ }
+  const days = last ? Math.floor((Date.now() - last) / 86400000) : null;
+  const el = $("lastexp");
+  el.textContent = "Last export: " + (days === null ? "never" : days === 0 ? "today" : days === 1 ? "yesterday" : days + " days ago");
+  el.className = days === null || days > 7 ? "late" : "mut";
+}
+
+function renderControls() {
+  const sel = $("proj"), c = current(state);
+  const keep = sel.value || (c && c.project) || "";
+  const vis = state.projects.filter(p => !p.hidden).sort((a, b) => a.name.localeCompare(b.name));
+  sel.replaceChildren();
+  if (!vis.length) sel.add(new Option("— add a project —", ""));
+  for (const p of vis) sel.add(new Option(p.name, p.name));
+  const match = vis.find(p => p.name.toLowerCase() === keep.toLowerCase());
+  if (match) sel.value = match.name;
+  tick();
+}
+
+// Live parts of the header (called every second)
+function tick() {
+  if (!state) return;
+  const c = current(state), run = isRunning(c), pill = $("pill");
+  pill.hidden = $("pause").hidden = $("out").hidden = !c;
+  $("fix").hidden = !run;
+  if (!run) $("fixrow").hidden = true;
+  if (!c) return;
+  pill.className = "pill" + (run ? "" : " paused");
+  pill.replaceChildren();
+  pill.insertAdjacentHTML("afterbegin", run
+    ? '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 4v16l13-8z"/></svg>'
+    : '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 5h4v14H6zM14 5h4v14h-4z"/></svg>');
+  pill.append(c.project + " · " + fmtDur(workedMs(c, Date.now())) + (run ? "" : " · paused"));
+  $("pause").textContent = run ? "Pause" : "Resume";
+}
+
+function renderViews() {
+  if (!state) return;
+  const { days, perDay, blocks, now } = weekData();
+  const todayIdx = days.findIndex((d, i) => i < 7 && now >= d && now < days[i + 1]);
+  $("wk").textContent = fmtRange(new Date(days[0]), new Date(days[6]));
+
+  // Ranking order also orders the stacks in each column
+  const totals = new Map();
+  perDay.forEach(m => m.forEach((v, k) => totals.set(k, (totals.get(k) || 0) + v)));
+  const ranked = [...totals].sort((a, b) => b[1] - a[1]);
+  const all = ranked.reduce((a, r) => a + r[1], 0);
+  $("tot").textContent = fmtDur(all);
+
+  // By day: stacked columns
+  const dayTot = perDay.map(m => [...m.values()].reduce((a, b) => a + b, 0));
+  const mx = Math.max(...dayTot, 1);
+  const cols = $("cols"), lbl = $("days");
+  cols.replaceChildren(); lbl.replaceChildren();
+  dayTot.forEach((tot, i) => {
+    const col = h("div", { style: `flex:1;display:flex;flex-direction:column-reverse;height:${tot / mx * 100}%;border-radius:3px;overflow:hidden`, title: DAY_NAMES[i] + " · " + fmtDur(tot) });
+    for (const [name] of ranked) {
+      const v = perDay[i].get(name);
+      if (v) col.append(h("div", { style: `height:${v / tot * 100}%;background:${colorOf(name)};border-top:1px solid var(--card)`, title: name + " · " + fmtDur(v) }));
+    }
+    cols.append(col);
+    lbl.append(h("div", { style: `flex:1;text-align:center;font-size:11px;color:${i === todayIdx ? "var(--fg)" : "var(--mut)"}` }, DAY_NAMES[i]));
+  });
+
+  // Top projects
+  const rank = $("rank");
+  rank.replaceChildren();
+  if (!ranked.length) rank.append(h("span", { class: "mut" }, "No time recorded this week."));
+  ranked.forEach(([name, t], i) => {
+    const col = colorOf(name);
+    rank.append(h("div", {},
+      h("div", { class: "row sb", style: "margin-bottom:4px" },
+        h("span", {}, h("span", { class: "mut", style: "display:inline-block;width:16px" }, String(i + 1)),
+          h("span", { class: "sw", style: `background:${col};margin-right:6px` }), name),
+        h("span", {}, fmtDur(t) + " ", h("span", { class: "mut" }, Math.round(t / all * 100) + "%"))),
+      h("div", { class: "track" }, h("div", { style: `width:${t / ranked[0][1] * 100}%;background:${col}` }))));
+  });
+
+  renderCalendar(days, blocks, now, todayIdx);
+}
+
+function renderCalendar(days, blocks, now, todayIdx) {
+  const head = $("calhead"), body = $("calbody");
+  head.replaceChildren(h("div"));
+  for (let i = 0; i < 7; i++) head.append(h("div", { class: i === todayIdx ? "today" : "" }, DAY_NAMES[i] + " " + new Date(days[i]).getDate()));
+
+  body.replaceChildren();
+  const gut = h("div", { class: "gut" });
+  for (let hr = 1; hr < 24; hr++) gut.append(h("span", { style: `top:${hr * HOUR_PX}px` }, String(hr).padStart(2, "0") + ":00"));
+  body.append(gut);
+
+  const cols = [];
+  for (let i = 0; i < 7; i++) { const d = h("div", { class: "day" + (i === todayIdx ? " today" : "") }); cols.push(d); body.append(d); }
+
+  for (const b of blocks) {
+    const top = (b.s - b.dayStart) / 3.6e6 * HOUR_PX;
+    const height = Math.max(3, (b.e - b.s) / 3.6e6 * HOUR_PX - 1);
+    const col = colorOf(b.project);
+    const el = h("div", {
+      class: "blk" + (b.live ? " live" : ""),
+      style: `top:${top}px;height:${height}px;background:${col}40;border-color:${col}`,
+      title: `${b.project}\n${fmtClock(b.a)} – ${b.live ? "now" : fmtClock(b.b)} · ${fmtDur(b.b - b.a)}`,
+    });
+    if (height >= 14) el.append(h("b", {}, b.project));
+    if (height >= 28) el.append(h("div", { class: "mut" }, `${fmtClock(b.s)} – ${b.live ? "now" : fmtClock(b.e)}`));
+    cols[b.day].append(el);
+  }
+
+  if (todayIdx >= 0) cols[todayIdx].append(h("div", { class: "now", style: `top:${(now - days[todayIdx]) / 3.6e6 * HOUR_PX}px` }));
+
+  // Scroll to the first block of the week (or 8:00) once per week shown
+  if (scrolledFor !== days[0]) {
+    scrolledFor = days[0];
+    const first = blocks.length ? Math.min(...blocks.map(b => (b.s - b.dayStart) / 3.6e6)) : 8;
+    $("calscroll").scrollTop = Math.max(0, first - 1) * HOUR_PX;
+  }
+}
+
+// ---------- File gate ----------
+function showGate(text, { reconnect = false } = {}) {
+  $("gate-msg").textContent = text;
+  $("g-reconnect").hidden = !reconnect;
+  $("g-cancel").hidden = !state;
+  $("gate").hidden = false;
+}
+async function useHandle(handle, { fresh = false } = {}) {
+  fh = handle;
+  try { await kvSet("file", handle); } catch { /* the file will just need picking again next time */ }
+  if (fresh) { state = normalize({}); await writeFile(); }
+  await readFile();
+  $("file").textContent = handle.name;
+  $("gate").hidden = true;
+  $("app").hidden = false;
+  scrolledFor = null;
+  renderAll();
+}
+async function gateAction(fn) {
+  try { await fn(); } catch (e) { if (e.name !== "AbortError") $("gate-msg").textContent = "Error: " + e.message; }
+}
+$("g-open").onclick = () => gateAction(async () => {
+  const [handle] = await showOpenFilePicker({ types: JSON_TYPES });
+  if (await handle.requestPermission({ mode: "readwrite" }) !== "granted") throw new Error("write permission is needed.");
+  await useHandle(handle);
+});
+$("g-create").onclick = () => gateAction(async () => {
+  const handle = await showSaveFilePicker({ suggestedName: "hz-lite.json", types: JSON_TYPES });
+  await useHandle(handle, { fresh: true });
+});
+$("g-reconnect").onclick = () => gateAction(async () => {
+  if (await fh.requestPermission({ mode: "readwrite" }) !== "granted") throw new Error("write permission is needed.");
+  await useHandle(fh);
+});
+$("g-cancel").onclick = () => ($("gate").hidden = true);
+
+// ---------- Wiring ----------
+$("prev").onclick = () => { weekStart = addDays(weekStart, -7); renderViews(); };
+$("next").onclick = () => { weekStart = addDays(weekStart, 7); renderViews(); };
+$("thisweek").onclick = () => { weekStart = startOfWeek(new Date()); renderViews(); };
+$("in").onclick = () => { const name = $("proj").value; mutate((s, t) => ops.punchIn(s, t, name)); };
+$("pause").onclick = () => mutate((s, t) => ops.pauseOrResume(s, t));
+$("out").onclick = () => mutate((s, t) => ops.punchOut(s, t));
+$("fix").onclick = () => { $("fixat").value = toLocalInput(Date.now()); $("fixat").max = toLocalInput(Date.now()); $("fixrow").hidden = false; };
+$("fixcancel").onclick = () => ($("fixrow").hidden = true);
+$("fixok").onclick = () => {
+  const end = new Date($("fixat").value).getTime();
+  if (Number.isNaN(end)) return flash("Pick a date and time.");
+  $("fixrow").hidden = true;
+  mutate((s, t) => ops.fixEnd(s, t, Math.floor(end / 1000) * 1000));
+};
+function addProject() {
+  const name = $("newname").value;
+  mutate((s, t) => ops.add(s, t, name)).then(() => {
+    const p = state && name.trim() && findProject(state, name.trim());
+    if (p && !p.hidden) { $("newname").value = ""; $("proj").value = p.name; }
+  });
+}
+$("add").onclick = addProject;
+$("newname").onkeydown = e => { if (e.key === "Enter") addProject(); };
+$("del").onclick = () => { const name = $("proj").value; mutate((s, t) => ops.remove(s, t, name)); };
+$("chg").onclick = () => showGate("Choose another JSON file.");
+
+// Browser mode: export and import
+$("exp").onclick = () => {
+  chain = chain.then(async () => {
+    try {
+      await readFile();
+      const blob = new Blob([JSON.stringify(state, null, 2) + "\n"], { type: "application/json" });
+      const a = h("a", { href: URL.createObjectURL(blob), download: "hz-lite-" + toLocalInput(Date.now()).slice(0, 10) + ".json" });
+      document.body.append(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+      localStorage.setItem(LS_EXPORT, String(Date.now()));
+    } catch (e) { flash("Export failed: " + e.message); }
+    renderAll();
+  });
+};
+$("imp").onclick = () => $("impfile").click();
+$("impfile").onchange = async e => {
+  const f = e.target.files[0];
+  e.target.value = "";
+  if (!f) return;
+  let data;
+  try { data = normalize(JSON.parse(await f.text())); } catch (err) { return flash("Could not import " + f.name + ": " + err.message); }
+  if (!confirm("Replace the data in this browser with " + f.name + "?")) return;
+  chain = chain.then(async () => {
+    try { state = data; await writeFile(); flash(""); } catch (err) { flash("Import failed: " + err.message); }
+    renderAll();
+  });
+};
+
+// Pick up edits made elsewhere when coming back to the page (event-driven, no polling of the file)
+window.addEventListener("focus", () => { if (state) refresh(); });
+document.addEventListener("visibilitychange", () => { if (!document.hidden && state) refresh(); });
+window.addEventListener("storage", e => { if (mode === "browser" && state && e.key === LS_DATA) refresh(); }); // another tab
+
+// Display clock only: the header timer every second, the charts every 30 s while something runs
+setInterval(tick, 1000);
+setInterval(() => { if (state && isRunning(current(state))) renderViews(); }, 30000);
+
+// ---------- Start ----------
+// No File System Access API (Firefox, Safari, Chrome on Android, Brave without its flag): keep data in localStorage
+async function startBrowserMode() {
+  mode = "browser";
+  $("chg").hidden = $("file").hidden = true;
+  $("browserbar").hidden = false;
+  try { await navigator.storage?.persist?.(); } catch { /* only helps against eviction when the disk is full */ }
+  try {
+    await readFile();
+  } catch (e) {
+    // Keep the unreadable data aside instead of overwriting it on the next change
+    try { localStorage.setItem(LS_DATA + ":unreadable", localStorage.getItem(LS_DATA) || ""); localStorage.removeItem(LS_DATA); } catch { /* storage unavailable */ }
+    state = normalize({});
+    flash("Stored data could not be read (" + e.message + "); it was set aside. Import an export to restore.");
+  }
+  $("app").hidden = false;
+  renderAll();
+}
+(async () => {
+  if (!("showOpenFilePicker" in window)) return startBrowserMode();
+  let handle = null;
+  try { handle = await kvGet("file"); } catch { /* no saved handle */ }
+  if (!handle) return showGate("Open the JSON file that stores your time, or create a new one. Your data stays in that file on your computer; nothing is sent anywhere.");
+  fh = handle;
+  let perm = "prompt";
+  try { perm = await handle.queryPermission({ mode: "readwrite" }); } catch { /* treated as prompt */ }
+  if (perm === "granted") {
+    try { return await useHandle(handle); } catch (e) { return showGate("Could not read " + handle.name + ": " + e.message, { reconnect: true }); }
+  }
+  showGate("Reconnect to " + handle.name + " to continue.", { reconnect: true });
+})();
+</script>
+</body>
+</html>
