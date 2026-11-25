@@ -52,10 +52,16 @@ services:
       Qr__UrlPublique: ${QR_URL_PUBLIQUE:-https://phineas.phrolonyx.com}
       # HTTPS est terminé par Caddy sur phrolonyx : l'application lit X-Forwarded-Proto et X-Forwarded-For.
       ASPNETCORE_FORWARDEDHEADERS_ENABLED: "true"
+      # DOC-8 : clé AES-256 des documents (Base64, dans .env) et dossier monté ci-dessous.
+      Stockage__Cles__1: ${Stockage__Cles__1:?Définir Stockage__Cles__1 dans .env}
+      Stockage__Racine: /donnees/documents
     volumes:
       # Clés de protection des données : les sessions survivent à un déploiement.
       # Dossier créé à l'installation, propriétaire 1654 (l'utilisateur « app » des images .NET).
       - /var/lib/phineas/dp-keys:/home/app/.aspnet/DataProtection-Keys
+      # DOC-8 : documents chiffrés ({GUID}.bin). Le conteneur est en lecture seule : c'est le seul dossier
+      # où l'application écrit des fichiers. Créé à l'installation, propriétaire 1654, droits 0700.
+      - /srv/donnees/phineas/documents:/donnees/documents
     ports:
       # Seulement sur l'adresse Tailscale de void : ni le réseau local ni Internet n'y accèdent directement.
       # Au démarrage, Docker peut passer avant Tailscale : net.ipv4.ip_nonlocal_bind=1 (voir README).

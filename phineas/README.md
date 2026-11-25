@@ -44,6 +44,7 @@ sudo install -d -o 10001 -g 0 -m 0750 /srv/sauvegardes/phineas
 sudo install -d -m 0755 /var/lib/phineas
 sudo install -d -o 1654 -g 1654 -m 0700 /var/lib/phineas/dp-keys
 sudo install -d -m 0700 /etc/phineas
+sudo install -d -o 1654 -g 1654 -m 0700 /srv/donnees/phineas/documents
 
 # Le port 8080 est lié à l'adresse Tailscale : au démarrage, Docker peut passer avant Tailscale.
 echo 'net.ipv4.ip_nonlocal_bind = 1' | sudo tee /etc/sysctl.d/90-phineas.conf && sudo sysctl --system
