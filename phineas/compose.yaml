@@ -76,5 +76,39 @@ services:
     mem_limit: 1g
     pids_limit: 256
 
+  identite:
+    # CI-6 : serveur d'identité (Phineas.Identity), même SHA que app.
+    #   https://identite.phrolonyx.com → Caddy (phrolonyx) → Tailscale → void:8081
+    image: "git.dti.crosemont.quebec:5050/ksolhtalab/phineas-web3/identite:${TAG:?TAG manquant, passez par deployer.sh ou ./dc}"
+    restart: unless-stopped
+    depends_on:
+      sqlserver:
+        condition: service_healthy
+    environment:
+      ASPNETCORE_ENVIRONMENT: Staging
+      # Même login que app : la connexion écrit aussi dans AspNetUsers (essais ratés, verrouillage de SEC-1).
+      ConnectionStrings__Phineas: "Server=sqlserver;Database=Phineas;User Id=phineas_app;Password=${APP_DB_PASSWORD:?Définir APP_DB_PASSWORD dans .env};TrustServerCertificate=True"
+      # HTTPS terminé par Caddy : l'émetteur des jetons doit être https://identite.phrolonyx.com.
+      ASPNETCORE_FORWARDEDHEADERS_ENABLED: "true"
+      # Adresses de React (ClientReact) : dans appsettings.Staging.json de l'image, rien à ajouter ici.
+    volumes:
+      # Clés de signature des jetons (gestion automatique de Duende) et clés de protection des données,
+      # qui chiffrent aussi les clés de signature. Sans elles, chaque déploiement invalide jetons et sessions.
+      # Dossiers créés à l'installation, propriétaire 1654, droits 0700 (voir README).
+      - /var/lib/phineas/identite/cles:/app/keys
+      - /var/lib/phineas/identite/protection:/home/app/.aspnet/DataProtection-Keys
+    ports:
+      # Comme app : seulement sur l'adresse Tailscale de void.
+      - "${IP_TAILSCALE:?Définir IP_TAILSCALE dans .env}:8081:8080"
+    # Même durcissement que app.
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 512m
+    pids_limit: 256
+    
 volumes:
   mssql-data:
