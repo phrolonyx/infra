@@ -14,9 +14,7 @@ services:
       - caddy_data:/data       # certificats : ne jamais supprimer
       - caddy_config:/config
     environment:
-      # Authentification Basic du staging de Phineas (Caddyfile), lue dans .env (voir .env.example)
-      PHINEAS_BASIC_USER: ${PHINEAS_BASIC_USER:?Définir PHINEAS_BASIC_USER dans .env}
-      PHINEAS_BASIC_HASH: ${PHINEAS_BASIC_HASH:?Définir PHINEAS_BASIC_HASH dans .env}
+
     networks:
       - web
     mem_limit: 128m
