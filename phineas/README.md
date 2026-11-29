@@ -22,6 +22,7 @@ Internet ─▶ Caddy (phrolonyx) ─▶ Tailscale ─▶ void :8080 (app)   :80
 | `compose.yaml` | SQL Server, l'application et le serveur d'identité (durcis : lecture seule, aucune capacité, ports sur l'adresse Tailscale seulement) |
 | `.env.example` | Modèle des secrets : copie en `.env`, droits 0600, jamais commitée |
 | `deployer.sh` | Un déploiement : SHA cible, images, base et login, sauvegarde, nouvelle version, `/sante`, serveur d'identité (document de découverte et émetteur), retour arrière des deux |
+| `debloquer-demo.sh` | Remet les comptes démo dans l'état de l'amorçage (mot de passe, 2FA, verrou, activation) ; `--verrou` : verrou seulement |
 | `dc` | `docker compose` avec l'étiquette déployée : `sudo ./dc ps`, `sudo ./dc logs -f app`, `sudo ./dc logs -f identite` |
 | `sql/init.sql` | Base `Phineas` et login `phineas_app` (db_owner de cette base seulement) |
 | `webhook/hooks.yaml` | Receveur du webhook (paquet `webhook`) |
@@ -86,6 +87,7 @@ Politique Tailscale : `tag:serveur` (phrolonyx) → void, `tcp:8080`, `tcp:8081`
 | Journaux du serveur d'identité | `sudo ./dc logs -f identite` |
 | Le serveur d'identité répond ? | `curl -s https://identite.phrolonyx.com/.well-known/openid-configuration \| jq -r .issuer` → `https://identite.phrolonyx.com` |
 | Suspendre les déploiements | `sudo systemctl stop phineas-deployer.path phineas-deployer.timer` |
+| Débloquer les comptes démo | Verrou (5 essais ratés) : `sudo ./debloquer-demo.sh --verrou` ; mot de passe ou 2FA changés, compte désactivé : `sudo ./debloquer-demo.sh` (redémarre app, ~10 s) |
 | Tester le retour arrière | `sudo /srv/infra/phineas/deployer.sh --forcer --essai-echec` (environ 3 minutes) |
 
 ### Restaurer une sauvegarde
