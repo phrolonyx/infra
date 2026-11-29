@@ -41,6 +41,8 @@ services:
       ASPNETCORE_ENVIRONMENT: Staging
       # Login propre à l'application (db_owner de Phineas seulement), créé par sql/init.sql ; jamais sa.
       ConnectionStrings__Phineas: "Server=sqlserver;Database=Phineas;User Id=phineas_app;Password=${APP_DB_PASSWORD:?Définir APP_DB_PASSWORD dans .env};TrustServerCertificate=True"
+      # IA-5 : clé de l'API Gemini (secret, dans .env). Sans elle, Phineas.Web refuse de démarrer.
+      Ia__Cle: "${IA_CLE:?Définir IA_CLE dans .env}"
       Amorcage__MotDePasse__Directeur: ${MDP_DIRECTEUR:?Définir MDP_DIRECTEUR dans .env}
       Amorcage__MotDePasse__Directeur2: ${MDP_DIRECTEUR2:?Définir MDP_DIRECTEUR2 dans .env}
       Amorcage__MotDePasse__Conseiller: ${MDP_CONSEILLER:?Définir MDP_CONSEILLER dans .env}
