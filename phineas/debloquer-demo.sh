@@ -40,9 +40,11 @@ export TAG
 
 # La requête passe par une variable d'environnement du conteneur : aucune apostrophe à imbriquer,
 # et le mot de passe de sa reste dans le conteneur (comme sql_sa dans deployer.sh).
+# -I : QUOTED_IDENTIFIER ON. sqlcmd le laisse à OFF par défaut, et SQL Server refuse alors toute
+# modification d'AspNetUsers, qui a un index filtré (UserNameIndex) : erreur 1934.
 sql() {
     docker compose exec -T -e "REQUETE=$1" sqlserver \
-        sh -c 'SQLCMDPASSWORD="$MSSQL_SA_PASSWORD" /opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -C -d Phineas -b -r1 -Q "$REQUETE"'
+        sh -c 'SQLCMDPASSWORD="$MSSQL_SA_PASSWORD" /opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -C -d Phineas -b -r1 -I -Q "$REQUETE"'
 }
 
 if [[ $mode == verrou ]]; then
