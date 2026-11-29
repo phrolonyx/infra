@@ -13,8 +13,6 @@ services:
       - ./hz:/srv/hz:ro
       - caddy_data:/data       # certificats : ne jamais supprimer
       - caddy_config:/config
-    environment:
-
     networks:
       - web
     mem_limit: 128m
